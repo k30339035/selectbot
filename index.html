@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Robot Platform Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        #game-ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 18px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            background: rgba(0,0,0,0.5);
+            padding: 15px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+
+        #hud div {
+            margin: 5px 0;
+        }
+
+        #controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            pointer-events: auto;
+        }
+
+        .control-btn {
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.5);
+            color: white;
+            padding: 10px 15px;
+            margin: 5px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            backdrop-filter: blur(5px);
+        }
+
+        .control-btn:hover {
+            background: rgba(255,255,255,0.3);
+            border-color: rgba(255,255,255,0.8);
+        }
+
+        .control-btn.active {
+            background: rgba(0,255,100,0.3);
+            border-color: rgba(0,255,100,0.8);
+        }
+
+        #message-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 40px 60px;
+            border-radius: 20px;
+            text-align: center;
+            display: none;
+            pointer-events: auto;
+            backdrop-filter: blur(10px);
+            border: 3px solid rgba(255,255,255,0.3);
+        }
+
+        #message-overlay.show {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -60%); }
+            to { opacity: 1; transform: translate(-50%, -50%); }
+        }
+
+        #message-overlay h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+        }
+
+        #message-overlay.gameover h1 {
+            color: #ff4444;
+        }
+
+        #message-overlay.cleared h1 {
+            color: #44ff44;
+        }
+
+        #message-overlay p {
+            font-size: 20px;
+            margin: 15px 0;
+        }
+
+        #message-overlay button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 15px 40px;
+            font-size: 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 10px;
+            transition: transform 0.2s;
+        }
+
+        #message-overlay button:hover {
+            transform: scale(1.1);
+        }
+
+        #round-announce {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 36px;
+            color: white;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.8);
+            display: none;
+            animation: announceSlide 1s;
+        }
+
+        @keyframes announceSlide {
+            0% { opacity: 0; transform: translate(-50%, -80%); }
+            50% { opacity: 1; transform: translate(-50%, -50%); }
+            100% { opacity: 0; transform: translate(-50%, -20%); }
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+            text-align: center;
+        }
+
+        .spinner {
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container">
+        <div id="loading">
+            <div class="spinner"></div>
+            <div>Loading Game...</div>
+        </div>
+    </div>
+
+    <div id="game-ui">
+        <div id="hud">
+            <div><strong>Stage:</strong> <span id="stage-num">1</span></div>
+            <div><strong>Round:</strong> <span id="round-num">10</span> / 10</div>
+            <div><strong>Platforms:</strong> <span id="platforms-num">10</span></div>
+        </div>
+
+        <div id="controls">
+            <button class="control-btn active" id="toggle-auto">Auto Mode</button>
+            <button class="control-btn active" id="toggle-sound">Sound ON</button>
+        </div>
+
+        <div id="round-announce"></div>
+
+        <div id="message-overlay">
+            <h1 id="message-title">Game Over</h1>
+            <p id="message-text"></p>
+            <button id="restart-btn">Restart Stage</button>
+            <button id="continue-btn" style="display:none;">Next Stage</button>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // ============================================================================
+        // CONFIGURATION
+        // ============================================================================
+        const CONFIG = {
+            // Game settings
+            INITIAL_PLATFORMS: 10,
+            INITIAL_ENEMIES: 3,
+            FINAL_ROUND_ENEMIES: 1,
+
+            // Visual settings
+            PLATFORM_WIDTH: 3,
+            PLATFORM_HEIGHT: 0.5,
+            PLATFORM_DEPTH: 3,
+            PLATFORM_SPACING: 5,
+            PLATFORM_Y: 0,
+
+            // Animation timings
+            HERO_MOVE_DURATION: 1500,
+            ENEMY_DROP_DURATION: 2000,
+            PLATFORM_FALL_DURATION: 2000,
+            ROUND_DELAY: 1000,
+
+            // Drone hover settings
+            HOVER_HEIGHT: 8,
+            HOVER_AMPLITUDE: 0.3,
+            HOVER_ROTATION_SPEED: 0.02,
+            HOVER_NOISE_SCALE: 0.5,
+
+            // Stage difficulty multipliers
+            STAGE_SPEED_MULT: 0.9,  // Each stage gets 10% faster
+
+            // Sound settings
+            MASTER_VOLUME: 0.3,
+        };
+
+        // ============================================================================
+        // SOUND MANAGER (WebAudio API)
+        // ============================================================================
+        class SoundManager {
+            constructor() {
+                this.audioContext = null;
+                this.enabled = true;
+                this.masterGain = null;
+            }
+
+            init() {
+                try {
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    this.masterGain = this.audioContext.createGain();
+                    this.masterGain.gain.value = CONFIG.MASTER_VOLUME;
+                    this.masterGain.connect(this.audioContext.destination);
+                } catch (e) {
+                    console.warn('WebAudio not supported', e);
+                    this.enabled = false;
+                }
+            }
+
+            resume() {
+                if (this.audioContext && this.audioContext.state === 'suspended') {
+                    this.audioContext.resume();
+                }
+            }
+
+            // Helper: Create oscillator
+            createOsc(type, freq, duration, gain = 0.3) {
+                if (!this.enabled || !this.audioContext) return;
+
+                const osc = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+
+                osc.type = type;
+                osc.frequency.value = freq;
+
+                gainNode.gain.value = 0;
+                gainNode.gain.linearRampToValueAtTime(gain, this.audioContext.currentTime + 0.01);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + duration);
+
+                osc.connect(gainNode);
+                gainNode.connect(this.masterGain);
+
+                osc.start();
+                osc.stop(this.audioContext.currentTime + duration);
+            }
+
+            // Helper: Create noise burst
+            createNoise(duration, gain = 0.2) {
+                if (!this.enabled || !this.audioContext) return;
+
+                const bufferSize = this.audioContext.sampleRate * duration;
+                const buffer = this.audioContext.createBuffer(1, bufferSize, this.audioContext.sampleRate);
+                const data = buffer.getChannelData(0);
+
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = this.audioContext.createBufferSource();
+                noise.buffer = buffer;
+
+                const gainNode = this.audioContext.createGain();
+                gainNode.gain.value = gain;
+                gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + duration);
+
+                const filter = this.audioContext.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1000;
+
+                noise.connect(filter);
+                filter.connect(gainNode);
+                gainNode.connect(this.masterGain);
+
+                noise.start();
+            }
+
+            // Sound: Hero movement (servo motor + metallic step)
+            playHeroMove() {
+                this.resume();
+                // Servo motor wind-up
+                this.createOsc('sawtooth', 200, 0.15, 0.15);
+                this.createOsc('square', 150, 0.1, 0.1);
+
+                // Metallic clang
+                setTimeout(() => {
+                    this.createOsc('square', 80, 0.2, 0.2);
+                    this.createNoise(0.1, 0.15);
+                }, 100);
+            }
+
+            // Sound: Hero landing
+            playHeroLand() {
+                this.resume();
+                this.createOsc('sine', 60, 0.3, 0.25);
+                this.createNoise(0.15, 0.2);
+            }
+
+            // Sound: Drone hover (continuous)
+            playDroneHover(duration = 2000) {
+                this.resume();
+                if (!this.enabled || !this.audioContext) return;
+
+                const now = this.audioContext.currentTime;
+                const dur = duration / 1000;
+
+                // Low frequency rumble
+                const osc1 = this.audioContext.createOscillator();
+                osc1.type = 'sawtooth';
+                osc1.frequency.value = 80;
+
+                const lfo1 = this.audioContext.createOscillator();
+                lfo1.type = 'sine';
+                lfo1.frequency.value = 5;
+
+                const lfoGain1 = this.audioContext.createGain();
+                lfoGain1.gain.value = 10;
+
+                lfo1.connect(lfoGain1);
+                lfoGain1.connect(osc1.frequency);
+
+                // High frequency whine
+                const osc2 = this.audioContext.createOscillator();
+                osc2.type = 'sine';
+                osc2.frequency.value = 400;
+
+                const lfo2 = this.audioContext.createOscillator();
+                lfo2.type = 'sine';
+                lfo2.frequency.value = 3;
+
+                const lfoGain2 = this.audioContext.createGain();
+                lfoGain2.gain.value = 50;
+
+                lfo2.connect(lfoGain2);
+                lfoGain2.connect(osc2.frequency);
+
+                const gainNode = this.audioContext.createGain();
+                gainNode.gain.value = 0.15;
+                gainNode.gain.linearRampToValueAtTime(0.15, now + dur * 0.9);
+                gainNode.gain.linearRampToValueAtTime(0, now + dur);
+
+                osc1.connect(gainNode);
+                osc2.connect(gainNode);
+                gainNode.connect(this.masterGain);
+
+                lfo1.start(now);
+                lfo2.start(now);
+                osc1.start(now);
+                osc2.start(now);
+
+                osc1.stop(now + dur);
+                osc2.stop(now + dur);
+                lfo1.stop(now + dur);
+                lfo2.stop(now + dur);
+            }
+
+            // Sound: Drone landing
+            playDroneLand() {
+                this.resume();
+                // Deceleration whoosh
+                if (!this.enabled || !this.audioContext) return;
+
+                const now = this.audioContext.currentTime;
+                const osc = this.audioContext.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.value = 300;
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.5);
+
+                const gainNode = this.audioContext.createGain();
+                gainNode.gain.value = 0.2;
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+
+                osc.connect(gainNode);
+                gainNode.connect(this.masterGain);
+
+                osc.start(now);
+                osc.stop(now + 0.5);
+
+                // Thud
+                setTimeout(() => {
+                    this.createOsc('sine', 50, 0.3, 0.2);
+                    this.createNoise(0.1, 0.15);
+                }, 400);
+            }
+
+            // Sound: Platform collapse
+            playPlatformCollapse() {
+                this.resume();
+                // Warning beep
+                this.createOsc('sine', 800, 0.1, 0.3);
+                this.createOsc('sine', 800, 0.1, 0.3);
+
+                setTimeout(() => {
+                    // Metal crunch
+                    this.createNoise(0.5, 0.3);
+                    this.createOsc('square', 100, 0.8, 0.25);
+
+                    // Wind descending
+                    if (!this.enabled || !this.audioContext) return;
+                    const now = this.audioContext.currentTime;
+                    const osc = this.audioContext.createOscillator();
+                    osc.type = 'sine';
+                    osc.frequency.value = 200;
+                    osc.frequency.exponentialRampToValueAtTime(30, now + 1.5);
+
+                    const gainNode = this.audioContext.createGain();
+                    gainNode.gain.value = 0.2;
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 1.5);
+
+                    osc.connect(gainNode);
+                    gainNode.connect(this.masterGain);
+
+                    osc.start(now);
+                    osc.stop(now + 1.5);
+                }, 150);
+            }
+
+            // Sound: Round clear
+            playRoundClear() {
+                this.resume();
+                this.createOsc('sine', 523, 0.15, 0.2);  // C
+                setTimeout(() => this.createOsc('sine', 659, 0.15, 0.2), 100);  // E
+                setTimeout(() => this.createOsc('sine', 784, 0.3, 0.25), 200);  // G
+            }
+
+            // Sound: Stage clear
+            playStageClear() {
+                this.resume();
+                const notes = [523, 659, 784, 1047];  // C E G C
+                notes.forEach((freq, i) => {
+                    setTimeout(() => this.createOsc('sine', freq, 0.2, 0.2), i * 150);
+                });
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.masterGain) {
+                    this.masterGain.gain.value = this.enabled ? CONFIG.MASTER_VOLUME : 0;
+                }
+                return this.enabled;
+            }
+        }
+
+        // ============================================================================
+        // ROBOT MODEL
+        // ============================================================================
+        class Robot {
+            constructor(isHero = false) {
+                this.isHero = isHero;
+                this.group = new THREE.Group();
+                this.createModel();
+            }
+
+            createModel() {
+                const color = this.isHero ? 0x00ff88 : 0xff4444;
+                const emissive = this.isHero ? 0x00aa44 : 0xaa0000;
+
+                const material = new THREE.MeshStandardMaterial({
+                    color: color,
+                    emissive: emissive,
+                    emissiveIntensity: 0.3,
+                    metalness: 0.7,
+                    roughness: 0.3
+                });
+
+                // Body
+                const bodyGeo = new THREE.BoxGeometry(0.6, 0.8, 0.4);
+                const body = new THREE.Mesh(bodyGeo, material);
+                body.position.y = 0.4;
+                this.group.add(body);
+
+                // Head
+                const headGeo = new THREE.BoxGeometry(0.4, 0.4, 0.4);
+                const head = new THREE.Mesh(headGeo, material);
+                head.position.y = 1.0;
+                this.group.add(head);
+
+                // Eyes (glowing)
+                const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const eyeGeo = new THREE.BoxGeometry(0.08, 0.08, 0.05);
+
+                const leftEye = new THREE.Mesh(eyeGeo, eyeMaterial);
+                leftEye.position.set(-0.1, 1.05, 0.21);
+                this.group.add(leftEye);
+
+                const rightEye = new THREE.Mesh(eyeGeo, eyeMaterial);
+                rightEye.position.set(0.1, 1.05, 0.21);
+                this.group.add(rightEye);
+
+                // Arms
+                const armGeo = new THREE.BoxGeometry(0.15, 0.6, 0.15);
+
+                const leftArm = new THREE.Mesh(armGeo, material);
+                leftArm.position.set(-0.4, 0.4, 0);
+                this.group.add(leftArm);
+
+                const rightArm = new THREE.Mesh(armGeo, material);
+                rightArm.position.set(0.4, 0.4, 0);
+                this.group.add(rightArm);
+
+                // Legs
+                const legGeo = new THREE.BoxGeometry(0.2, 0.5, 0.2);
+
+                const leftLeg = new THREE.Mesh(legGeo, material);
+                leftLeg.position.set(-0.15, -0.25, 0);
+                this.group.add(leftLeg);
+
+                const rightLeg = new THREE.Mesh(legGeo, material);
+                rightLeg.position.set(0.15, -0.25, 0);
+                this.group.add(rightLeg);
+
+                // Store parts for animation
+                this.body = body;
+                this.head = head;
+                this.leftArm = leftArm;
+                this.rightArm = rightArm;
+            }
+
+            getObject() {
+                return this.group;
+            }
+
+            animate(time) {
+                // Subtle idle animation
+                this.body.rotation.y = Math.sin(time * 0.001) * 0.05;
+                this.head.rotation.y = Math.sin(time * 0.0015) * 0.1;
+            }
+        }
+
+        // ============================================================================
+        // DRONE MODEL
+        // ============================================================================
+        class Drone {
+            constructor() {
+                this.group = new THREE.Group();
+                this.hoverTime = Math.random() * Math.PI * 2;  // Random phase
+                this.createModel();
+            }
+
+            createModel() {
+                const material = new THREE.MeshStandardMaterial({
+                    color: 0x333333,
+                    metalness: 0.8,
+                    roughness: 0.2
+                });
+
+                // Body
+                const bodyGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 8);
+                const body = new THREE.Mesh(bodyGeo, material);
+                this.group.add(body);
+
+                // Propellers (4)
+                const propMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x666666,
+                    metalness: 0.5,
+                    roughness: 0.5
+                });
+
+                const positions = [
+                    [-0.4, 0.15, -0.4],
+                    [0.4, 0.15, -0.4],
+                    [-0.4, 0.15, 0.4],
+                    [0.4, 0.15, 0.4]
+                ];
+
+                this.propellers = [];
+                positions.forEach(pos => {
+                    const armGeo = new THREE.BoxGeometry(0.05, 0.2, 0.05);
+                    const arm = new THREE.Mesh(armGeo, material);
+                    arm.position.set(pos[0], pos[1], pos[2]);
+                    this.group.add(arm);
+
+                    const propGeo = new THREE.BoxGeometry(0.6, 0.02, 0.1);
+                    const prop = new THREE.Mesh(propGeo, propMaterial);
+                    prop.position.set(pos[0], pos[1] + 0.15, pos[2]);
+                    this.group.add(prop);
+
+                    this.propellers.push(prop);
+                });
+
+                // LED lights
+                const lightMaterial = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+                const lightGeo = new THREE.SphereGeometry(0.05, 8, 8);
+
+                const lights = [];
+                positions.forEach(pos => {
+                    const light = new THREE.Mesh(lightGeo, lightMaterial);
+                    light.position.set(pos[0], pos[1], pos[2]);
+                    this.group.add(light);
+                    lights.push(light);
+                });
+                this.lights = lights;
+            }
+
+            getObject() {
+                return this.group;
+            }
+
+            animateHover(time, baseY) {
+                this.hoverTime += 0.016;
+
+                // Vertical hover
+                const hoverY = Math.sin(this.hoverTime * 2) * CONFIG.HOVER_AMPLITUDE;
+
+                // Slight rotation wobble
+                const wobbleX = Math.sin(this.hoverTime * 3.1) * 0.03;
+                const wobbleZ = Math.cos(this.hoverTime * 2.7) * 0.03;
+
+                this.group.position.y = baseY + hoverY;
+                this.group.rotation.x = wobbleX;
+                this.group.rotation.z = wobbleZ;
+                this.group.rotation.y += CONFIG.HOVER_ROTATION_SPEED;
+
+                // Spin propellers
+                this.propellers.forEach(prop => {
+                    prop.rotation.y += 0.5;
+                });
+
+                // Blink lights
+                const blink = Math.sin(this.hoverTime * 5) > 0;
+                this.lights.forEach(light => {
+                    light.material.opacity = blink ? 1 : 0.3;
+                });
+            }
+        }
+
+        // ============================================================================
+        // PLATFORM
+        // ============================================================================
+        class Platform {
+            constructor(index, x) {
+                this.index = index;
+                this.x = x;
+                this.alive = true;
+                this.falling = false;
+                this.fallSpeed = 0;
+
+                const geometry = new THREE.BoxGeometry(
+                    CONFIG.PLATFORM_WIDTH,
+                    CONFIG.PLATFORM_HEIGHT,
+                    CONFIG.PLATFORM_DEPTH
+                );
+
+                const material = new THREE.MeshStandardMaterial({
+                    color: 0x4488ff,
+                    metalness: 0.3,
+                    roughness: 0.7
+                });
+
+                this.mesh = new THREE.Mesh(geometry, material);
+                this.mesh.position.set(x, CONFIG.PLATFORM_Y, 0);
+                this.mesh.castShadow = true;
+                this.mesh.receiveShadow = true;
+
+                // Edge glow
+                const edgeGeo = new THREE.EdgesGeometry(geometry);
+                const edgeMat = new THREE.LineBasicMaterial({ color: 0x88ccff, linewidth: 2 });
+                this.edges = new THREE.LineSegments(edgeGeo, edgeMat);
+                this.mesh.add(this.edges);
+            }
+
+            getMesh() {
+                return this.mesh;
+            }
+
+            highlight(enabled) {
+                if (enabled) {
+                    this.mesh.material.emissive = new THREE.Color(0x00ffff);
+                    this.mesh.material.emissiveIntensity = 0.5;
+                } else {
+                    this.mesh.material.emissive = new THREE.Color(0x000000);
+                    this.mesh.material.emissiveIntensity = 0;
+                }
+            }
+
+            startFall() {
+                this.falling = true;
+                this.fallSpeed = 0;
+            }
+
+            updateFall(deltaTime) {
+                if (!this.falling) return true;
+
+                this.fallSpeed += 9.8 * deltaTime * 0.001;
+                this.mesh.position.y -= this.fallSpeed * deltaTime * 0.001;
+
+                // Add rotation for drama
+                this.mesh.rotation.x += deltaTime * 0.001;
+                this.mesh.rotation.z += deltaTime * 0.002;
+
+                return this.mesh.position.y > -50;
+            }
+        }
+
+        // ============================================================================
+        // GAME STATE MACHINE
+        // ============================================================================
+        const GameState = {
+            INIT: 'init',
+            ROUND_START: 'round_start',
+            HERO_MOVE: 'hero_move',
+            ENEMY_DROP: 'enemy_drop',
+            RESOLVE: 'resolve',
+            ROUND_END: 'round_end',
+            GAME_OVER: 'game_over',
+            STAGE_CLEAR: 'stage_clear'
+        };
+
+        // ============================================================================
+        // GAME MANAGER
+        // ============================================================================
+        class GameManager {
+            constructor(scene, camera, soundManager) {
+                this.scene = scene;
+                this.camera = camera;
+                this.soundManager = soundManager;
+
+                this.state = GameState.INIT;
+                this.stage = 1;
+                this.platformCount = CONFIG.INITIAL_PLATFORMS;
+                this.platforms = [];
+                this.heroRobot = null;
+                this.heroPosition = 0;
+                this.enemyRobots = [];
+                this.enemyDrones = [];
+                this.enemyPositions = [];
+
+                this.autoMode = true;
+                this.stateTimer = 0;
+                this.animationProgress = 0;
+
+                this.difficulty = 1.0;
+            }
+
+            init() {
+                this.createPlatforms();
+                this.createHero();
+                this.state = GameState.ROUND_START;
+                this.updateUI();
+            }
+
+            createPlatforms() {
+                // Clear old platforms
+                this.platforms.forEach(p => this.scene.remove(p.getMesh()));
+                this.platforms = [];
+
+                const totalWidth = (this.platformCount - 1) * CONFIG.PLATFORM_SPACING;
+                const startX = -totalWidth / 2;
+
+                for (let i = 0; i < this.platformCount; i++) {
+                    const x = startX + i * CONFIG.PLATFORM_SPACING;
+                    const platform = new Platform(i, x);
+                    this.platforms.push(platform);
+                    this.scene.add(platform.getMesh());
+                }
+            }
+
+            createHero() {
+                if (this.heroRobot) {
+                    this.scene.remove(this.heroRobot.getObject());
+                }
+
+                this.heroRobot = new Robot(true);
+                this.heroPosition = Math.floor(this.platformCount / 2);
+
+                const platform = this.platforms[this.heroPosition];
+                const heroObj = this.heroRobot.getObject();
+                heroObj.position.set(platform.x, CONFIG.PLATFORM_Y + CONFIG.PLATFORM_HEIGHT / 2 + 0.5, 0);
+
+                this.scene.add(heroObj);
+            }
+
+            startRound() {
+                this.state = GameState.HERO_MOVE;
+                this.stateTimer = 0;
+                this.animationProgress = 0;
+
+                // Choose random platform for hero
+                this.targetHeroPosition = Math.floor(Math.random() * this.platformCount);
+
+                // Highlight target
+                this.platforms[this.targetHeroPosition].highlight(true);
+
+                // Announce
+                this.showRoundAnnounce(`Round ${11 - this.platformCount} / 10`);
+
+                this.soundManager.playHeroMove();
+            }
+
+            updateHeroMove(deltaTime) {
+                this.stateTimer += deltaTime;
+                const moveDuration = CONFIG.HERO_MOVE_DURATION * this.difficulty;
+                this.animationProgress = Math.min(this.stateTimer / moveDuration, 1);
+
+                // Ease out cubic
+                const t = 1 - Math.pow(1 - this.animationProgress, 3);
+
+                const startPlatform = this.platforms[this.heroPosition];
+                const endPlatform = this.platforms[this.targetHeroPosition];
+
+                const startX = startPlatform.x;
+                const endX = endPlatform.x;
+
+                // Arc motion
+                const currentX = startX + (endX - startX) * t;
+                const arc = Math.sin(t * Math.PI) * 2;
+                const currentY = CONFIG.PLATFORM_Y + CONFIG.PLATFORM_HEIGHT / 2 + 0.5 + arc;
+
+                this.heroRobot.getObject().position.set(currentX, currentY, 0);
+
+                if (this.animationProgress >= 1) {
+                    this.heroPosition = this.targetHeroPosition;
+                    this.platforms[this.heroPosition].highlight(false);
+                    this.soundManager.playHeroLand();
+
+                    // Start enemy drop
+                    this.state = GameState.ENEMY_DROP;
+                    this.stateTimer = 0;
+                    this.animationProgress = 0;
+                    this.spawnEnemies();
+                }
+            }
+
+            spawnEnemies() {
+                // Clear old enemies
+                this.enemyRobots.forEach(r => this.scene.remove(r.getObject()));
+                this.enemyDrones.forEach(d => this.scene.remove(d.getObject()));
+                this.enemyRobots = [];
+                this.enemyDrones = [];
+                this.enemyPositions = [];
+
+                const enemyCount = this.platformCount === 1 ? CONFIG.FINAL_ROUND_ENEMIES : CONFIG.INITIAL_ENEMIES;
+
+                for (let i = 0; i < enemyCount; i++) {
+                    const enemyPlatformIndex = Math.floor(Math.random() * this.platformCount);
+                    this.enemyPositions.push(enemyPlatformIndex);
+
+                    const robot = new Robot(false);
+                    const drone = new Drone();
+
+                    const platform = this.platforms[enemyPlatformIndex];
+
+                    // Start high up
+                    const startY = CONFIG.HOVER_HEIGHT + 5;
+                    robot.getObject().position.set(platform.x, startY, 0);
+                    drone.getObject().position.set(platform.x, startY + 1, 0);
+
+                    this.scene.add(robot.getObject());
+                    this.scene.add(drone.getObject());
+
+                    this.enemyRobots.push(robot);
+                    this.enemyDrones.push(drone);
+                }
+
+                this.soundManager.playDroneHover(CONFIG.ENEMY_DROP_DURATION * this.difficulty);
+            }
+
+            updateEnemyDrop(deltaTime) {
+                this.stateTimer += deltaTime;
+                const dropDuration = CONFIG.ENEMY_DROP_DURATION * this.difficulty;
+                this.animationProgress = Math.min(this.stateTimer / dropDuration, 1);
+
+                // Ease in-out
+                const t = this.animationProgress < 0.5
+                    ? 2 * this.animationProgress * this.animationProgress
+                    : 1 - Math.pow(-2 * this.animationProgress + 2, 2) / 2;
+
+                const startY = CONFIG.HOVER_HEIGHT + 5;
+                const hoverY = CONFIG.HOVER_HEIGHT;
+                const landY = CONFIG.PLATFORM_Y + CONFIG.PLATFORM_HEIGHT / 2 + 0.5;
+
+                this.enemyRobots.forEach((robot, i) => {
+                    const platform = this.platforms[this.enemyPositions[i]];
+                    const drone = this.enemyDrones[i];
+
+                    if (this.animationProgress < 0.7) {
+                        // Hovering phase
+                        const currentY = startY + (hoverY - startY) * (t / 0.7);
+                        robot.getObject().position.y = currentY;
+                        drone.animateHover(Date.now(), currentY + 1);
+                    } else {
+                        // Landing phase
+                        const landT = (this.animationProgress - 0.7) / 0.3;
+                        const currentY = hoverY + (landY - hoverY) * landT;
+                        robot.getObject().position.y = currentY;
+                        drone.getObject().position.y = currentY + 1;
+                    }
+                });
+
+                if (this.animationProgress >= 1) {
+                    this.soundManager.playDroneLand();
+
+                    // Remove drones after landing
+                    this.enemyDrones.forEach(d => this.scene.remove(d.getObject()));
+                    this.enemyDrones = [];
+
+                    this.state = GameState.RESOLVE;
+                    this.stateTimer = 0;
+                }
+            }
+
+            resolve() {
+                // Check collisions
+                const occupiedPlatforms = new Map();
+
+                // Add hero
+                if (!occupiedPlatforms.has(this.heroPosition)) {
+                    occupiedPlatforms.set(this.heroPosition, []);
+                }
+                occupiedPlatforms.get(this.heroPosition).push('hero');
+
+                // Add enemies
+                this.enemyPositions.forEach((pos, i) => {
+                    if (!occupiedPlatforms.has(pos)) {
+                        occupiedPlatforms.set(pos, []);
+                    }
+                    occupiedPlatforms.get(pos).push(`enemy${i}`);
+                });
+
+                // Find collisions
+                let collision = false;
+                let collisionPlatformIndex = -1;
+
+                for (const [platformIndex, occupants] of occupiedPlatforms.entries()) {
+                    if (occupants.length > 1) {
+                        collision = true;
+                        collisionPlatformIndex = platformIndex;
+                        break;
+                    }
+                }
+
+                if (collision) {
+                    // Game over
+                    this.platforms[collisionPlatformIndex].startFall();
+                    this.soundManager.playPlatformCollapse();
+                    this.state = GameState.GAME_OVER;
+                    this.stateTimer = 0;
+
+                    // Show which robots fell
+                    setTimeout(() => {
+                        this.showGameOver(`Platform ${collisionPlatformIndex + 1} collapsed!`);
+                    }, 500);
+                } else {
+                    // Round success
+                    this.soundManager.playRoundClear();
+                    this.platformCount--;
+
+                    if (this.platformCount === 0) {
+                        // Stage clear!
+                        this.state = GameState.STAGE_CLEAR;
+                        this.stateTimer = 0;
+                        this.soundManager.playStageClear();
+
+                        setTimeout(() => {
+                            this.showStageClear();
+                        }, 500);
+                    } else {
+                        this.state = GameState.ROUND_END;
+                        this.stateTimer = 0;
+                    }
+                }
+            }
+
+            updateRoundEnd(deltaTime) {
+                this.stateTimer += deltaTime;
+
+                if (this.stateTimer >= CONFIG.ROUND_DELAY) {
+                    // Clean up enemies
+                    this.enemyRobots.forEach(r => this.scene.remove(r.getObject()));
+                    this.enemyRobots = [];
+
+                    // Recreate platforms with new count
+                    this.createPlatforms();
+
+                    // Reposition hero
+                    this.heroPosition = Math.floor(this.platformCount / 2);
+                    const platform = this.platforms[this.heroPosition];
+                    this.heroRobot.getObject().position.set(
+                        platform.x,
+                        CONFIG.PLATFORM_Y + CONFIG.PLATFORM_HEIGHT / 2 + 0.5,
+                        0
+                    );
+
+                    this.updateUI();
+                    this.startRound();
+                }
+            }
+
+            updateGameOver(deltaTime) {
+                this.stateTimer += deltaTime;
+
+                // Update falling platforms
+                this.platforms.forEach(p => {
+                    if (p.falling) {
+                        p.updateFall(deltaTime);
+                    }
+                });
+            }
+
+            nextStage() {
+                this.stage++;
+                this.difficulty *= CONFIG.STAGE_SPEED_MULT;
+                this.platformCount = CONFIG.INITIAL_PLATFORMS;
+
+                this.createPlatforms();
+                this.createHero();
+
+                this.updateUI();
+                this.state = GameState.ROUND_START;
+                this.stateTimer = 0;
+            }
+
+            restart() {
+                this.difficulty = Math.pow(CONFIG.STAGE_SPEED_MULT, this.stage - 1);
+                this.platformCount = CONFIG.INITIAL_PLATFORMS;
+
+                // Clean up
+                this.enemyRobots.forEach(r => this.scene.remove(r.getObject()));
+                this.enemyDrones.forEach(d => this.scene.remove(d.getObject()));
+                this.enemyRobots = [];
+                this.enemyDrones = [];
+
+                this.createPlatforms();
+                this.createHero();
+
+                this.updateUI();
+                this.state = GameState.ROUND_START;
+                this.stateTimer = 0;
+            }
+
+            update(deltaTime) {
+                // Animate hero
+                if (this.heroRobot) {
+                    this.heroRobot.animate(Date.now());
+                }
+
+                // Animate enemies
+                this.enemyRobots.forEach(r => r.animate(Date.now()));
+
+                // State machine
+                switch (this.state) {
+                    case GameState.ROUND_START:
+                        this.stateTimer += deltaTime;
+                        if (this.stateTimer >= 1000) {
+                            this.startRound();
+                        }
+                        break;
+
+                    case GameState.HERO_MOVE:
+                        this.updateHeroMove(deltaTime);
+                        break;
+
+                    case GameState.ENEMY_DROP:
+                        this.updateEnemyDrop(deltaTime);
+                        break;
+
+                    case GameState.RESOLVE:
+                        this.resolve();
+                        break;
+
+                    case GameState.ROUND_END:
+                        this.updateRoundEnd(deltaTime);
+                        break;
+
+                    case GameState.GAME_OVER:
+                        this.updateGameOver(deltaTime);
+                        break;
+                }
+
+                this.updateUI();
+            }
+
+            updateUI() {
+                document.getElementById('stage-num').textContent = this.stage;
+                document.getElementById('round-num').textContent = 11 - this.platformCount;
+                document.getElementById('platforms-num').textContent = this.platformCount;
+            }
+
+            showRoundAnnounce(text) {
+                const el = document.getElementById('round-announce');
+                el.textContent = text;
+                el.style.display = 'block';
+
+                setTimeout(() => {
+                    el.style.display = 'none';
+                }, 1000);
+            }
+
+            showGameOver(reason) {
+                const overlay = document.getElementById('message-overlay');
+                overlay.className = 'gameover show';
+                document.getElementById('message-title').textContent = 'GAME OVER';
+                document.getElementById('message-text').textContent = reason;
+                document.getElementById('restart-btn').style.display = 'inline-block';
+                document.getElementById('continue-btn').style.display = 'none';
+            }
+
+            showStageClear() {
+                const overlay = document.getElementById('message-overlay');
+                overlay.className = 'cleared show';
+                document.getElementById('message-title').textContent = 'STAGE CLEAR!';
+                document.getElementById('message-text').textContent = `Stage ${this.stage} completed! Moving to Stage ${this.stage + 1}...`;
+                document.getElementById('restart-btn').style.display = 'none';
+                document.getElementById('continue-btn').style.display = 'inline-block';
+            }
+
+            hideOverlay() {
+                document.getElementById('message-overlay').classList.remove('show');
+            }
+        }
+
+        // ============================================================================
+        // MAIN SETUP
+        // ============================================================================
+        let scene, camera, renderer, gameManager, soundManager;
+        let lastTime = performance.now();
+
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x001122);
+            scene.fog = new THREE.Fog(0x001122, 10, 100);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(
+                60,
+                window.innerWidth / window.innerHeight,
+                0.1,
+                1000
+            );
+            camera.position.set(0, 15, 25);
+            camera.lookAt(0, 0, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            const container = document.getElementById('canvas-container');
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight);
+
+            const mainLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            mainLight.position.set(10, 20, 10);
+            mainLight.castShadow = true;
+            mainLight.shadow.mapSize.width = 2048;
+            mainLight.shadow.mapSize.height = 2048;
+            mainLight.shadow.camera.left = -30;
+            mainLight.shadow.camera.right = 30;
+            mainLight.shadow.camera.top = 30;
+            mainLight.shadow.camera.bottom = -30;
+            scene.add(mainLight);
+
+            const fillLight = new THREE.DirectionalLight(0x4488ff, 0.3);
+            fillLight.position.set(-10, 10, -10);
+            scene.add(fillLight);
+
+            // Add some atmosphere
+            const gridHelper = new THREE.GridHelper(100, 50, 0x0088ff, 0x004488);
+            gridHelper.position.y = -20;
+            scene.add(gridHelper);
+
+            // Sound
+            soundManager = new SoundManager();
+            soundManager.init();
+
+            // Game
+            gameManager = new GameManager(scene, camera, soundManager);
+            gameManager.init();
+
+            // UI Events
+            document.getElementById('toggle-auto').addEventListener('click', () => {
+                gameManager.autoMode = !gameManager.autoMode;
+                const btn = document.getElementById('toggle-auto');
+                btn.textContent = gameManager.autoMode ? 'Auto Mode' : 'Manual Mode';
+                btn.classList.toggle('active');
+            });
+
+            document.getElementById('toggle-sound').addEventListener('click', () => {
+                const enabled = soundManager.toggle();
+                const btn = document.getElementById('toggle-sound');
+                btn.textContent = enabled ? 'Sound ON' : 'Sound OFF';
+                btn.classList.toggle('active');
+            });
+
+            document.getElementById('restart-btn').addEventListener('click', () => {
+                gameManager.restart();
+                gameManager.hideOverlay();
+            });
+
+            document.getElementById('continue-btn').addEventListener('click', () => {
+                gameManager.nextStage();
+                gameManager.hideOverlay();
+            });
+
+            // Window resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Hide loading
+            document.getElementById('loading').style.display = 'none';
+
+            // Start animation loop
+            animate();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const currentTime = performance.now();
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+
+            // Update game
+            gameManager.update(deltaTime);
+
+            // Update camera (smooth follow)
+            if (gameManager.heroRobot) {
+                const heroPos = gameManager.heroRobot.getObject().position;
+                const targetX = heroPos.x;
+                camera.position.x += (targetX - camera.position.x) * 0.05;
+            }
+
+            // Render
+            renderer.render(scene, camera);
+        }
+
+        // Start when page loads
+        window.addEventListener('load', () => {
+            // Resume audio context on first user interaction
+            document.addEventListener('click', () => {
+                if (soundManager) {
+                    soundManager.resume();
+                }
+            }, { once: true });
+
+            init();
+        });
+    </script>
+</body>
+</html>
